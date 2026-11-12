@@ -36,7 +36,14 @@ export function OverviewTab({ client }: { client: ClientOverview }) {
           <Field label="Start date" value={client.start_date && formatDate(client.start_date)} />
           <Field label="End date" value={client.end_date && formatDate(client.end_date)} />
           <Field label="Program type" value={client.program_type} />
-          <Field label="Current month" value={client.current_month ? `Month ${client.current_month}` : null} />
+          <Field
+            label="Current month"
+            value={
+              client.current_month
+                ? `Month ${client.current_month}${client.total_months ? ` of ${client.total_months}` : ""}`
+                : null
+            }
+          />
           <Field label="Status" value={client.status} />
         </CardContent>
       </Card>

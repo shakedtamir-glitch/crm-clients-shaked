@@ -68,6 +68,7 @@ export type Client = {
 
 export type ClientOverview = Client & {
   current_month: number | null;
+  total_months: number | null;
   payment_overdue: boolean;
   payment_due_soon: boolean;
   coaching_ending_soon: boolean;

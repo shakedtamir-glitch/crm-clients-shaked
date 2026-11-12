@@ -4,6 +4,7 @@ import { getValidGoogleAccess, createCalendarEvent } from "@/lib/google/calendar
 import { sendEmail } from "@/lib/email/resend";
 import { milestoneEmailHtml } from "@/lib/email/milestone-email";
 import { notifyAdmins } from "@/lib/notifications/create";
+import { sendWhatsApp } from "@/lib/whatsapp/callmebot";
 import type { ClientOverview } from "@/lib/supabase/types";
 
 function appUrl() {
@@ -46,16 +47,19 @@ export async function runMilestoneCheck() {
 
   for (const client of dueClients) {
     const month = client.current_month!;
+    const totalMonths = client.total_months ?? null;
+    const monthLabel = totalMonths ? `Month ${month} of ${totalMonths}` : `Month ${month}`;
     const profileUrl = `${appUrl()}/clients/${client.id}`;
 
     let emailSent = false;
     if (adminEmails.length > 0) {
       const result = await sendEmail({
         to: adminEmails,
-        subject: `${client.full_name} has just entered Month ${month} of coaching`,
+        subject: `${client.full_name} has just entered ${monthLabel} of coaching`,
         html: milestoneEmailHtml({
           clientName: client.full_name,
           month,
+          totalMonths,
           totalTime: client.start_date ? totalTimeSince(client.start_date) : "—",
           startDate: client.start_date ?? "—",
           program: client.program_type ?? "—",
@@ -65,6 +69,10 @@ export async function runMilestoneCheck() {
       });
       emailSent = result.sent;
     }
+
+    await sendWhatsApp(
+      `📅 ${client.full_name} just entered ${monthLabel} of coaching (${client.program_type ?? "—"}).\n${profileUrl}`
+    );
 
     let calendarEventId: string | null = null;
     if (googleAccess) {

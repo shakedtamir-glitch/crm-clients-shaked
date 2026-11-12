@@ -6,6 +6,7 @@ import { completionEmailHtml } from "@/lib/email/completion-email";
 import { getCoachName } from "@/lib/email/variables";
 import { logActivity } from "@/lib/activity";
 import { notifyAdmins } from "@/lib/notifications/create";
+import { sendWhatsApp } from "@/lib/whatsapp/callmebot";
 import type { ClientOverview, ClientCheckin, Communication } from "@/lib/supabase/types";
 
 const REENGAGEMENT_COOLDOWN_DAYS = 30;
@@ -77,18 +78,27 @@ export async function runLifecycleAutomations() {
     });
 
     const daysSinceEnd = (today.getTime() - parseISO(client.end_date).getTime()) / 86400000;
-    if (adminEmails.length > 0 && daysSinceEnd <= STALE_COMPLETION_THRESHOLD_DAYS) {
-      await sendEmail({
-        to: adminEmails,
-        subject: `${client.full_name} completed their coaching program`,
-        html: completionEmailHtml({
-          clientName: client.full_name,
-          program: client.program_type ?? "—",
-          startDate: client.start_date ?? "—",
-          endDate: client.end_date,
-          profileUrl: `${appUrl()}/clients/${client.id}`,
-        }),
-      });
+    if (daysSinceEnd <= STALE_COMPLETION_THRESHOLD_DAYS) {
+      const profileUrl = `${appUrl()}/clients/${client.id}`;
+      if (adminEmails.length > 0) {
+        await sendEmail({
+          to: adminEmails,
+          subject: `${client.full_name} completed their coaching program`,
+          html: completionEmailHtml({
+            clientName: client.full_name,
+            program: client.program_type ?? "—",
+            totalMonths: client.total_months ?? null,
+            startDate: client.start_date ?? "—",
+            endDate: client.end_date,
+            profileUrl,
+          }),
+        });
+      }
+      await sendWhatsApp(
+        `🎉 ${client.full_name} just completed their coaching program${
+          client.total_months ? ` (${client.total_months} months)` : ""
+        }.\n${profileUrl}`
+      );
     }
 
     completions += 1;

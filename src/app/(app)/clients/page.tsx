@@ -82,7 +82,11 @@ export default async function ClientsPage({
                     </div>
                   </td>
                   <td className="px-4 py-3 text-text-1">{c.program_type ?? "—"}</td>
-                  <td className="px-4 py-3 text-text-1">{c.current_month ? `Month ${c.current_month}` : "—"}</td>
+                  <td className="px-4 py-3 text-text-1">
+                    {c.current_month
+                      ? `Month ${c.current_month}${c.total_months ? ` / ${c.total_months}` : ""}`
+                      : "—"}
+                  </td>
                   <td className="px-4 py-3 text-text-1">
                     {c.next_payment_date ? (
                       <>
