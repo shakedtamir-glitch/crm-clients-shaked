@@ -6,7 +6,7 @@ import { completionEmailHtml } from "@/lib/email/completion-email";
 import { getCoachName } from "@/lib/email/variables";
 import { logActivity } from "@/lib/activity";
 import { notifyAdmins } from "@/lib/notifications/create";
-import { sendWhatsApp } from "@/lib/whatsapp/callmebot";
+import { sendWhatsApp } from "@/lib/whatsapp/twilio";
 import type { ClientOverview, ClientCheckin, Communication } from "@/lib/supabase/types";
 
 const REENGAGEMENT_COOLDOWN_DAYS = 30;
