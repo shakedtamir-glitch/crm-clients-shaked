@@ -1,4 +1,4 @@
-import { addDays, parseISO } from "date-fns";
+import { addDays, parseISO, startOfDay } from "date-fns";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTemplateEmail } from "@/lib/email/send-template";
 import { getCoachName } from "@/lib/email/variables";
@@ -29,7 +29,10 @@ export async function runPaymentAutomations() {
     if (!client) continue;
 
     const dueDate = parseISO(payment.due_date);
-    const isOverdue = dueDate < today;
+    // Compare calendar dates only — a payment due "today" shouldn't flip to
+    // overdue the instant the cron runs after midnight; it's overdue once
+    // today has actually passed.
+    const isOverdue = dueDate < startOfDay(today);
     const coachName = await getCoachName(supabase, client.coach_id);
 
     const baseVariables = {

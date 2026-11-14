@@ -3,10 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendTemplateEmail } from "@/lib/email/send-template";
 import { sendEmail } from "@/lib/email/resend";
 import { completionEmailHtml } from "@/lib/email/completion-email";
-import { getCoachName } from "@/lib/email/variables";
+import { getCoachName, buildClientVariables } from "@/lib/email/variables";
 import { logActivity } from "@/lib/activity";
-import { notifyAdmins } from "@/lib/notifications/create";
+import { notifyAdmins, getAdminEmails } from "@/lib/notifications/create";
 import { sendWhatsApp } from "@/lib/whatsapp/send";
+import { clientProfileUrl } from "@/lib/utils";
 import type { ClientOverview, ClientCheckin, Communication } from "@/lib/supabase/types";
 
 const REENGAGEMENT_COOLDOWN_DAYS = 30;
@@ -16,20 +17,9 @@ const INACTIVITY_THRESHOLD_DAYS = 30;
 // admin "completed" email for them — it's stale backlog, not news.
 const STALE_COMPLETION_THRESHOLD_DAYS = 14;
 
-function appUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-}
-
 async function buildVariables(supabase: ReturnType<typeof createAdminClient>, client: ClientOverview) {
   const coachName = await getCoachName(supabase, client.coach_id);
-  return {
-    ClientName: client.full_name,
-    CurrentMonth: client.current_month != null ? `Month ${client.current_month}` : "",
-    Program: client.program_type ?? "",
-    CoachName: coachName ?? "Your coach",
-    PaymentAmount: "",
-    NextPaymentDate: "",
-  };
+  return buildClientVariables(client, { coachName });
 }
 
 export async function runLifecycleAutomations() {
@@ -39,8 +29,7 @@ export async function runLifecycleAutomations() {
   const { data: overviewRaw } = await supabase.from("client_overview").select("*");
   const clients = (overviewRaw ?? []) as ClientOverview[];
 
-  const { data: admins } = await supabase.from("profiles").select("email").eq("role", "admin");
-  const adminEmails = (admins ?? []).map((a) => a.email).filter((e): e is string => Boolean(e));
+  const adminEmails = await getAdminEmails(supabase);
 
   let completions = 0;
   let reengagements = 0;
@@ -58,10 +47,21 @@ export async function runLifecycleAutomations() {
       variables,
     });
 
-    await supabase
+    const { error: archiveError } = await supabase
       .from("clients")
       .update({ status: "ended", completion_email_sent: result.sent })
       .eq("id", client.id);
+
+    if (archiveError) {
+      console.error(`Failed to mark ${client.full_name} as ended — will retry next run:`, archiveError);
+      continue;
+    }
+
+    // The DB write above doesn't update this in-memory `client` object, but
+    // the re-engagement pass below reuses this same `clients` array — keep
+    // it in sync so an archived client can't also be flagged as inactive.
+    client.status = "ended";
+    client.completion_email_sent = result.sent;
 
     await logActivity(supabase, {
       entityType: "client",
@@ -79,7 +79,7 @@ export async function runLifecycleAutomations() {
 
     const daysSinceEnd = (today.getTime() - parseISO(client.end_date).getTime()) / 86400000;
     if (daysSinceEnd <= STALE_COMPLETION_THRESHOLD_DAYS) {
-      const profileUrl = `${appUrl()}/clients/${client.id}`;
+      const profileUrl = clientProfileUrl(client.id);
       if (adminEmails.length > 0) {
         await sendEmail({
           to: adminEmails,
@@ -94,11 +94,20 @@ export async function runLifecycleAutomations() {
           }),
         });
       }
-      await sendWhatsApp(
+      const whatsapp = await sendWhatsApp(
         `🎉 ${client.full_name} just completed their coaching program${
           client.total_months ? ` (${client.total_months} months)` : ""
         }.\n${profileUrl}`
       );
+      if (!whatsapp.sent) {
+        await notifyAdmins(supabase, {
+          type: "whatsapp_failed",
+          title: `WhatsApp notification failed for ${client.full_name}`,
+          body: "The completion email still went out — check the WhatsApp pairing (npm run whatsapp:pair).",
+          entityType: "client",
+          entityId: client.id,
+        });
+      }
     }
 
     completions += 1;

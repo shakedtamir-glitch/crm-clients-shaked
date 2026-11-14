@@ -64,22 +64,32 @@ async function connectAndSend(selfNumber: string, message: string, attempt = 1):
   });
 }
 
+// Every other notification channel (sendEmail) catches its own failures and
+// resolves to {sent:false} rather than throwing, so one bad send can't take
+// down the rest of a cron loop over multiple clients. This must do the same
+// — wrapping the whole body, including the Supabase round-trip, which is the
+// one failure mode that previously escaped uncaught.
 export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> {
-  const selfNumber = process.env.WHATSAPP_SELF_NUMBER;
-  if (!selfNumber) {
-    console.warn("WHATSAPP_SELF_NUMBER not set — WhatsApp message skipped.");
+  try {
+    const selfNumber = process.env.WHATSAPP_SELF_NUMBER;
+    if (!selfNumber) {
+      console.warn("WHATSAPP_SELF_NUMBER not set — WhatsApp message skipped.");
+      return { sent: false };
+    }
+
+    const { state } = await getSupabaseAuthState();
+    // `creds.registered` isn't reliably set by this Baileys version even once
+    // paired — `creds.me` (populated right when pairing succeeds) is the
+    // signal that actually indicates a usable session.
+    if (!state.creds.me) {
+      console.warn("WhatsApp session not paired yet — run scripts/whatsapp-pair.ts first.");
+      return { sent: false };
+    }
+
+    const sent = await connectAndSend(selfNumber, message);
+    return { sent };
+  } catch (err) {
+    console.error("sendWhatsApp failed unexpectedly:", err);
     return { sent: false };
   }
-
-  const { state } = await getSupabaseAuthState();
-  // `creds.registered` isn't reliably set by this Baileys version even once
-  // paired — `creds.me` (populated right when pairing succeeds) is the
-  // signal that actually indicates a usable session.
-  if (!state.creds.me) {
-    console.warn("WhatsApp session not paired yet — run scripts/whatsapp-pair.ts first.");
-    return { sent: false };
-  }
-
-  const sent = await connectAndSend(selfNumber, message);
-  return { sent };
 }

@@ -28,6 +28,14 @@ export function formatDate(date: string | Date, options?: Intl.DateTimeFormatOpt
   return d.toLocaleDateString("en-US", options ?? { day: "numeric", month: "short", year: "numeric" });
 }
 
+export function appUrl() {
+  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+}
+
+export function clientProfileUrl(clientId: string) {
+  return `${appUrl()}/clients/${clientId}`;
+}
+
 export function initials(name: string) {
   return name
     .split(" ")

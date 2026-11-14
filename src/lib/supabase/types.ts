@@ -62,6 +62,8 @@ export type Client = {
   last_milestone_month: number | null;
   completion_email_sent: boolean;
   last_reengagement_sent_at: string | null;
+  paused_at: string | null;
+  total_paused_days: number;
   created_at: string;
   updated_at: string;
 };

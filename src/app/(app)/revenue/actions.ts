@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logActivity } from "@/lib/activity";
 import { sendTemplateEmail } from "@/lib/email/send-template";
-import { getCoachName } from "@/lib/email/variables";
-import { formatCurrency } from "@/lib/utils";
+import { getCoachName, buildClientVariables } from "@/lib/email/variables";
 import type { ClientOverview } from "@/lib/supabase/types";
 
 export async function markPaymentPaidAction(paymentId: string, clientId: string) {
@@ -38,21 +37,19 @@ export async function markPaymentPaidAction(paymentId: string, clientId: string)
   });
 
   if (!payment.thank_you_sent) {
-    const { data: client } = await supabase.from("client_overview").select("*").eq("id", clientId).single();
+    const { data: clientRaw } = await supabase.from("client_overview").select("*").eq("id", clientId).single();
+    const client = clientRaw as ClientOverview | null;
     if (client) {
-      const coachName = await getCoachName(supabase, (client as ClientOverview).coach_id);
+      const coachName = await getCoachName(supabase, client.coach_id);
       const sent = await sendTemplateEmail(supabase, {
         templateKey: "payment_thank_you",
         to: client.email ? [client.email] : [],
         clientId,
-        variables: {
-          ClientName: client.full_name,
-          CurrentMonth: client.current_month != null ? `Month ${client.current_month}` : "",
-          Program: client.program_type ?? "",
-          CoachName: coachName ?? "Your coach",
-          PaymentAmount: formatCurrency(Number(payment.amount), payment.currency),
-          NextPaymentDate: client.next_payment_date ? client.next_payment_date : "",
-        },
+        variables: buildClientVariables(client, {
+          coachName,
+          paymentAmount: Number(payment.amount),
+          paymentCurrency: payment.currency,
+        }),
       });
       if (sent.sent) {
         await supabase.from("payments").update({ thank_you_sent: true }).eq("id", paymentId);

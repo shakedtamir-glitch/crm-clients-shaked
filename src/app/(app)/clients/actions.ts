@@ -89,7 +89,12 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 
   const { data, error } = await supabase
     .from("clients")
-    .insert({ ...values, coach_id: values.coach_id ?? user?.id ?? null, created_by: user?.id ?? null })
+    .insert({
+      ...values,
+      coach_id: values.coach_id ?? user?.id ?? null,
+      created_by: user?.id ?? null,
+      paused_at: values.status === "paused" ? new Date().toISOString() : null,
+    })
     .select("id")
     .single();
 
@@ -190,7 +195,32 @@ export async function updateClientAction(id: string, _prev: FormState, formData:
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase.from("clients").update(values).eq("id", id);
+  // Track paused time so current_month doesn't keep counting while a client
+  // is paused: start the clock on pause, and bank the elapsed days on
+  // resume so the view's date-shift can account for every past pause.
+  const { data: existing } = await supabase
+    .from("clients")
+    .select("status, paused_at, total_paused_days")
+    .eq("id", id)
+    .single();
+
+  const pauseFields: { paused_at?: string | null; total_paused_days?: number } = {};
+  if (existing) {
+    const wasPaused = existing.status === "paused";
+    const willBePaused = values.status === "paused";
+    if (!wasPaused && willBePaused) {
+      pauseFields.paused_at = new Date().toISOString();
+    } else if (wasPaused && !willBePaused && existing.paused_at) {
+      const pausedDays = (Date.now() - new Date(existing.paused_at).getTime()) / 86400000;
+      pauseFields.total_paused_days = (existing.total_paused_days ?? 0) + pausedDays;
+      pauseFields.paused_at = null;
+    }
+  }
+
+  const { error } = await supabase
+    .from("clients")
+    .update({ ...values, ...pauseFields })
+    .eq("id", id);
 
   if (error) {
     return { error: error.message };
