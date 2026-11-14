@@ -7,21 +7,15 @@ import pino from "pino";
 import { getSupabaseAuthState } from "./auth-state";
 
 const CONNECT_TIMEOUT_MS = 20_000;
+const MAX_RECONNECTS = 3;
 const logger = pino({ level: "silent" });
 
-export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> {
-  const selfNumber = process.env.WHATSAPP_SELF_NUMBER;
-  if (!selfNumber) {
-    console.warn("WHATSAPP_SELF_NUMBER not set — WhatsApp message skipped.");
-    return { sent: false };
-  }
-
+// A fresh connection on a previously-paired session can bounce through one
+// or more "restart required" closes (same as during initial pairing) before
+// it actually reaches "open" — so a single close isn't treated as fatal
+// here, only repeated failures or an explicit logged-out are.
+async function connectAndSend(selfNumber: string, message: string, attempt = 1): Promise<boolean> {
   const { state, saveCreds } = await getSupabaseAuthState();
-  if (!state.creds.registered) {
-    console.warn("WhatsApp session not paired yet — run scripts/whatsapp-pair.ts first.");
-    return { sent: false };
-  }
-
   const sock = makeWASocket({ auth: state, logger });
 
   return new Promise((resolve) => {
@@ -31,7 +25,7 @@ export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> 
       settled = true;
       clearTimeout(timer);
       sock.end(undefined);
-      resolve({ sent });
+      resolve(sent);
     };
 
     const timer = setTimeout(() => {
@@ -44,7 +38,7 @@ export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> 
     sock.ev.on("connection.update", async (update) => {
       if (update.connection === "open") {
         try {
-          await sock.sendMessage(`${selfNumber}@s.whatsapp.net`, { text: message });
+          await sock.sendMessage(`${selfNumber.replace(/^\+/, "")}@s.whatsapp.net`, { text: message });
           finish(true);
         } catch (err) {
           console.error("WhatsApp send failed:", err);
@@ -55,11 +49,37 @@ export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> 
           ?.statusCode;
         if (statusCode === DisconnectReason.loggedOut) {
           console.error("WhatsApp session logged out — re-run scripts/whatsapp-pair.ts to re-pair.");
+          finish(false);
+        } else if (attempt < MAX_RECONNECTS) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          connectAndSend(selfNumber, message, attempt + 1).then(resolve);
         } else {
           console.error("WhatsApp connection closed before sending:", update.lastDisconnect?.error);
+          finish(false);
         }
-        finish(false);
       }
     });
   });
+}
+
+export async function sendWhatsApp(message: string): Promise<{ sent: boolean }> {
+  const selfNumber = process.env.WHATSAPP_SELF_NUMBER;
+  if (!selfNumber) {
+    console.warn("WHATSAPP_SELF_NUMBER not set — WhatsApp message skipped.");
+    return { sent: false };
+  }
+
+  const { state } = await getSupabaseAuthState();
+  // `creds.registered` isn't reliably set by this Baileys version even once
+  // paired — `creds.me` (populated right when pairing succeeds) is the
+  // signal that actually indicates a usable session.
+  if (!state.creds.me) {
+    console.warn("WhatsApp session not paired yet — run scripts/whatsapp-pair.ts first.");
+    return { sent: false };
+  }
+
+  const sent = await connectAndSend(selfNumber, message);
+  return { sent };
 }
