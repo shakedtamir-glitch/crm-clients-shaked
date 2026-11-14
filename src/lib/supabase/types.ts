@@ -219,6 +219,16 @@ export type GoogleCalendarConnection = {
   updated_at: string;
 };
 
+// Baileys (WhatsApp Web) auth session — creds/keys are opaque JSON blobs
+// serialized with Baileys' own BufferJSON replacer/reviver; see
+// src/lib/whatsapp/auth-state.ts.
+export type WhatsappSession = {
+  id: number;
+  creds: unknown;
+  keys: unknown;
+  updated_at: string;
+};
+
 export type MilestoneNotification = {
   id: string;
   client_id: string;
@@ -360,6 +370,11 @@ export type Database = {
         Row: EmailLog;
         Insert: Partial<EmailLog> & { template_key: string; subject: string };
         Update: Partial<EmailLog>;
+      } & Relationships;
+      whatsapp_session: {
+        Row: WhatsappSession;
+        Insert: Partial<WhatsappSession> & { id: number };
+        Update: Partial<WhatsappSession>;
       } & Relationships;
     };
     Views: {

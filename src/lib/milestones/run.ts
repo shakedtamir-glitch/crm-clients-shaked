@@ -4,7 +4,7 @@ import { getValidGoogleAccess, createCalendarEvent } from "@/lib/google/calendar
 import { sendEmail } from "@/lib/email/resend";
 import { milestoneEmailHtml } from "@/lib/email/milestone-email";
 import { notifyAdmins } from "@/lib/notifications/create";
-import { sendWhatsApp } from "@/lib/whatsapp/twilio";
+import { sendWhatsApp } from "@/lib/whatsapp/send";
 import type { ClientOverview } from "@/lib/supabase/types";
 
 function appUrl() {
