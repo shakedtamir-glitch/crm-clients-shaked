@@ -34,7 +34,14 @@ as $$
   )::date;
 $$;
 
-create or replace view client_overview as
+-- `create or replace view` requires the existing columns to keep their
+-- exact name/type/position (0007's note on this still applies) — and this
+-- project's migrations 0009/0010 were apparently never run against this
+-- database, so the live view is still missing `total_months` entirely.
+-- Rather than guess at the live column order, drop and recreate outright.
+drop view if exists client_overview;
+
+create view client_overview as
 select
   c.id, c.full_name, c.email, c.phone, c.instagram, c.country, c.timezone, c.age, c.avatar_url,
   c.start_date, c.end_date, c.program_type, c.status, c.goals, c.notes,
