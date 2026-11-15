@@ -13,11 +13,13 @@ export function getResendClient(): Resend | null {
   return client;
 }
 
-export async function sendEmail(params: { to: string[]; subject: string; html: string }) {
+export async function sendEmail(params: { to: string[]; subject: string; html: string; fromName?: string }) {
   const resend = getResendClient();
   if (!resend || params.to.length === 0) return { sent: false };
 
-  const from = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+  const fromEmail = process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev";
+  const fromName = params.fromName || process.env.RESEND_FROM_NAME || "Coaching CRM";
+  const from = `"${fromName.replace(/"/g, "")}" <${fromEmail}>`;
 
   const { error } = await resend.emails.send({
     from,

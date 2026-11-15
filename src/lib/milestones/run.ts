@@ -57,7 +57,8 @@ export async function runMilestoneCheck() {
     if (adminEmails.length > 0) {
       const result = await sendEmail({
         to: adminEmails,
-        subject: `${client.full_name} has just entered ${monthLabel} of coaching${gapNote}`,
+        subject: `${client.full_name} – ${monthLabel}`,
+        fromName: `${client.full_name} – ${monthLabel}`,
         html: milestoneEmailHtml({
           clientName: client.full_name,
           month,
