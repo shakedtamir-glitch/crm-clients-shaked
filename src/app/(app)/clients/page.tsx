@@ -34,7 +34,18 @@ export default async function ClientsPage({
   const countries = Array.from(new Set((allClients ?? []).map((c) => c.country).filter(Boolean))) as string[];
   const programs = Array.from(new Set((allClients ?? []).map((c) => c.program_type).filter(Boolean))) as string[];
 
-  const rows = (clients ?? []) as ClientOverview[];
+  // Active/paused clients first (oldest start_date first, so whoever is
+  // closest to finishing shows up at the top); ended clients sink to the
+  // bottom since there's nothing left to act on for them.
+  const rows = ((clients ?? []) as ClientOverview[]).sort((a, b) => {
+    const rankA = a.status === "ended" ? 1 : 0;
+    const rankB = b.status === "ended" ? 1 : 0;
+    if (rankA !== rankB) return rankA - rankB;
+    if (!a.start_date && !b.start_date) return 0;
+    if (!a.start_date) return 1;
+    if (!b.start_date) return -1;
+    return a.start_date.localeCompare(b.start_date);
+  });
 
   return (
     <div className="flex flex-col gap-5">
