@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { ClientsFiltersBar } from "@/app/(app)/clients/filters-bar";
-import { NewClientDialog } from "@/app/(app)/clients/client-form";
+import { NewClientDialog, EditClientDialog } from "@/app/(app)/clients/client-form";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ClientOverview, ClientStatus } from "@/lib/supabase/types";
 
@@ -70,6 +70,7 @@ export default async function ClientsPage({
                 <th className="px-4 py-3 font-medium">Month</th>
                 <th className="px-4 py-3 font-medium">Next payment</th>
                 <th className="px-4 py-3 font-medium">Tags</th>
+                <th className="px-4 py-3 font-medium" />
               </tr>
             </thead>
             <tbody>
@@ -121,11 +122,14 @@ export default async function ClientsPage({
                       ))}
                     </div>
                   </td>
+                  <td className="px-4 py-3 text-right">
+                    <EditClientDialog client={c} coaches={coaches ?? []} />
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-16 text-center text-text-3">
+                  <td colSpan={7} className="px-4 py-16 text-center text-text-3">
                     No clients found. Add your first client to get started.
                   </td>
                 </tr>
