@@ -1,11 +1,8 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { EditClientDialog, RenewClientDialog } from "@/app/(app)/clients/client-form";
-import { deleteClientAction } from "@/app/(app)/clients/actions";
+import { DeleteClientButton, EditClientDialog, RenewClientDialog } from "@/app/(app)/clients/client-form";
 import type { ClientOverview } from "@/lib/supabase/types";
 
 const STATUS_TONE = { active: "success", paused: "warning", ended: "neutral" } as const;
@@ -45,17 +42,7 @@ export function ClientHeader({
       <div className="flex items-center gap-2">
         <RenewClientDialog clientId={client.id} renewalCount={renewalCount} />
         <EditClientDialog client={client} coaches={coaches} />
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (confirm(`Delete ${client.full_name}? This cannot be undone.`)) {
-              deleteClientAction(client.id);
-            }
-          }}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
+        <DeleteClientButton clientId={client.id} clientName={client.full_name} />
       </div>
     </div>
   );

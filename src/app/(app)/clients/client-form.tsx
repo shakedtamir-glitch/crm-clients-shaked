@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Textarea, NativeSelect } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -9,6 +9,7 @@ import {
   createClientAction,
   updateClientAction,
   renewClientAction,
+  deleteClientAction,
   type FormState,
 } from "@/app/(app)/clients/actions";
 import type { Client } from "@/lib/supabase/types";
@@ -188,6 +189,22 @@ export function RenewClientDialog({ clientId, renewalCount }: { clientId: string
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function DeleteClientButton({ clientId, clientName }: { clientId: string; clientName: string }) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        if (confirm(`Delete ${clientName}? This cannot be undone.`)) {
+          deleteClientAction(clientId);
+        }
+      }}
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+    </Button>
   );
 }
 

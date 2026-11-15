@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { ClientsFiltersBar } from "@/app/(app)/clients/filters-bar";
-import { NewClientDialog, EditClientDialog } from "@/app/(app)/clients/client-form";
+import { NewClientDialog, EditClientDialog, DeleteClientButton } from "@/app/(app)/clients/client-form";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import type { ClientOverview, ClientStatus } from "@/lib/supabase/types";
 
@@ -122,8 +122,11 @@ export default async function ClientsPage({
                       ))}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <EditClientDialog client={c} coaches={coaches ?? []} />
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      <EditClientDialog client={c} coaches={coaches ?? []} />
+                      <DeleteClientButton clientId={c.id} clientName={c.full_name} />
+                    </div>
                   </td>
                 </tr>
               ))}
