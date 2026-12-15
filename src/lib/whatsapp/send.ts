@@ -2,7 +2,7 @@
 // personal WhatsApp account (via Baileys, an unofficial WhatsApp Web
 // client) rather than a business API — see scripts/whatsapp-pair.ts for the
 // one-time pairing step this depends on.
-import { makeWASocket, DisconnectReason } from "@whiskeysockets/baileys";
+import { makeWASocket, DisconnectReason, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
 import pino from "pino";
 import { getSupabaseAuthState } from "./auth-state";
 
@@ -10,13 +10,26 @@ const CONNECT_TIMEOUT_MS = 20_000;
 const MAX_RECONNECTS = 3;
 const logger = pino({ level: "silent" });
 
+// WhatsApp rejects connections from outdated Web protocol versions with a
+// 405 "Connection Failure" — which is what silently broke every send once
+// the version bundled in Baileys went stale. Always ask for the current one,
+// falling back to the bundled default if that lookup itself fails.
+async function getWaVersion() {
+  try {
+    return (await fetchLatestBaileysVersion()).version;
+  } catch (err) {
+    console.error("Could not fetch latest WhatsApp Web version, using bundled default:", err);
+    return undefined;
+  }
+}
+
 // A fresh connection on a previously-paired session can bounce through one
 // or more "restart required" closes (same as during initial pairing) before
 // it actually reaches "open" — so a single close isn't treated as fatal
 // here, only repeated failures or an explicit logged-out are.
 async function connectAndSend(selfNumber: string, message: string, attempt = 1): Promise<boolean> {
   const { state, saveCreds } = await getSupabaseAuthState();
-  const sock = makeWASocket({ auth: state, logger });
+  const sock = makeWASocket({ auth: state, logger, version: await getWaVersion() });
 
   return new Promise((resolve) => {
     let settled = false;

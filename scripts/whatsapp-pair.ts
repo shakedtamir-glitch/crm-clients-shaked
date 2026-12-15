@@ -10,7 +10,7 @@
 import { config } from "dotenv";
 config({ path: ".env.local" });
 
-import { makeWASocket, DisconnectReason } from "@whiskeysockets/baileys";
+import { makeWASocket, DisconnectReason, fetchLatestBaileysVersion } from "@whiskeysockets/baileys";
 import pino from "pino";
 import qrcodeTerminal from "qrcode-terminal";
 import QRCode from "qrcode";
@@ -22,7 +22,8 @@ import { getSupabaseAuthState } from "../src/lib/whatsapp/auth-state";
 // (now-registered) creds. Only a real 401 logged-out means re-pairing.
 async function connect(): Promise<void> {
   const { state, saveCreds } = await getSupabaseAuthState();
-  const sock = makeWASocket({ auth: state, logger: pino({ level: "silent" }) });
+  const { version } = await fetchLatestBaileysVersion();
+  const sock = makeWASocket({ auth: state, version, logger: pino({ level: "silent" }) });
 
   sock.ev.on("creds.update", saveCreds);
 
